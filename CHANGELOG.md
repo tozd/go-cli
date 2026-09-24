@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `Context.LogFile` with the file to which log entries are appended, if file logging is enabled.
+
 ## [0.7.0] - 2026-04-08
 
 ### Changed

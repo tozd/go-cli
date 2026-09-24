@@ -138,7 +138,7 @@ func Run(config hasLoggingConfig, vars kong.Vars, run func(*Context) errors.E, o
 	// This way we do not have to know anything about the config structure.
 	logger := log.Logger
 
-	errE = run(&Context{Context: ctx})
+	errE = run(&Context{Context: ctx, LogFile: logFile})
 	if errE != nil {
 		logger.Error().Err(errE).Send()
 		exitCode = errorExitCode
@@ -150,6 +150,10 @@ func Run(config hasLoggingConfig, vars kong.Vars, run func(*Context) errors.E, o
 // Context is a wrapper around [kong.Context] that adds support for [errors.E] errors to it.
 type Context struct {
 	*kong.Context
+
+	// LogFile is the file to which log entries are appended, if file logging is enabled
+	// in configuration, and nil otherwise. It is closed after the "run" function returns.
+	LogFile *os.File
 }
 
 // Run wraps [kong.Context.Run] and returns an [errors.E] error.

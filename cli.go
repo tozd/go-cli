@@ -82,7 +82,7 @@ func Run(config hasLoggingConfig, vars kong.Vars, run func(*Context) errors.E, o
 	// Inside this function, panicking should be set to false before all regular returns from it.
 	panicking := true
 
-	fullOptions := []kong.Option{
+	fullOptions := []kong.Option{ //nolint:prealloc
 		kong.Description(vars["description"]),
 		kong.UsageOnError(),
 		kong.Writers(

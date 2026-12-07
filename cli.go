@@ -90,7 +90,7 @@ func Run(config hasLoggingConfig, vars kong.Vars, run func(*Context) errors.E, o
 			os.Stderr,
 		),
 		kong.Vars{
-			"version":                               fmt.Sprintf("version %s (build on %s, git revision %s)", Version, BuildTimestamp, Revision),
+			"version":                               fmt.Sprintf("version %s (built on %s, git revision %s)", Version, BuildTimestamp, Revision),
 			"defaultLoggingConsoleType":             zerolog.DefaultConsoleType,
 			"defaultLoggingConsoleLevel":            zerolog.DefaultConsoleLevel,
 			"defaultLoggingFileLevel":               zerolog.DefaultFileLevel,

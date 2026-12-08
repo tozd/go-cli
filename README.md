@@ -14,9 +14,10 @@ Features:
   based on struct tags, powered by [Kong](https://github.com/alecthomas/kong).
 - JSON-based and pretty-printed logging, powered by [zerolog](https://gitlab.com/tozd/go/zerolog).
 - Support for built-time version variables and CLI flag.
-- Handles exit codes: 0 for success, 1 for initialization errors
-  (CLI argument parsing or zerolog configuration failures),
-  2 for panics, and 3 for program errors.
+- Handles exit codes: 0 for success, 1 for program errors (or the exit code which
+  the error provides by implementing Kong's `ExitCoder` interface, where an error
+  with exit code 0 is logged as a warning), 2 for panics,
+  and 80 for initialization errors (CLI argument parsing, Kong, or zerolog configuration failures).
 - All logging goes to stdout and unexpected errors go to stderr.
 - On errors, a stack trace and other details from errors are shown,
   powered by [gitlab.com/tozd/go/errors](https://gitlab.com/tozd/go/errors).

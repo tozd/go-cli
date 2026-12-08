@@ -34,9 +34,11 @@ var (
 	Revision       = ""
 )
 
+// Exit code 2 is not used here because Go exits with it when the program panics.
 const (
-	// Exit code 1 is used by Kong, 2 when program panics, 3 when program returns an error.
-	errorExitCode = 3
+	errorExitCode = 1
+	// Kong uses 80 for usage errors, from semantic exit codes at https://github.com/square/exit.
+	initializationErrorExitCode = 80
 )
 
 type fmtError struct {
@@ -51,8 +53,20 @@ func (e *fmtError) Unwrap() error {
 	return e.Err
 }
 
+// ExitCode implements [kong.ExitCoder] and returns the exit code for initialization errors for every parsing error.
+// Without it, Kong would exit with the exit code of the wrapped [kong.ParseError], which is 1 for some of them.
+func (e *fmtError) ExitCode() int {
+	return initializationErrorExitCode
+}
+
 type hasLoggingConfig interface {
 	GetLoggingConfig() *zerolog.LoggingConfig
+}
+
+// exitCoderError is an error which provides the exit code for the program.
+type exitCoderError interface {
+	error
+	kong.ExitCoder
 }
 
 // Run runs the "run" function after [Kong] parses CLI arguments into "config" struct
@@ -63,10 +77,13 @@ type hasLoggingConfig interface {
 // be interpolated in Kong struct tags in config struct. Var named "description"
 // is used for program's description in usage help, if provided.
 //
-// Run function should always return and never call os.Exit. If it does not return
-// an error, the program exits with code 0. If it returns an error, the program exits
-// with code 3. The program exits with code 1 for initialization errors (CLI argument
-// parsing or zerolog configuration failures). The program exits with code 2 on panic.
+// Run function should always return and never call os.Exit. If it does not return an error,
+// the program exits with code 0. If it returns an error, the program exits with code 1, or
+// with the code which the error's ExitCode method returns, when the error or any error it
+// wraps implements [kong.ExitCoder]. The error is logged at error level, or at warning level
+// when the exit code is 0. The program exits with code 80 for initialization errors (CLI
+// argument parsing, Kong, or zerolog configuration failures). The program exits with code
+// 2 on panic.
 //
 // Run function should not do any output to stdout by itself, but should exclusively
 // use the logger. Logger then uses stdout for pretty-printed or JSON logging
@@ -107,18 +124,19 @@ func Run(config hasLoggingConfig, vars kong.Vars, run func(*Context) errors.E, o
 	parser, err := kong.New(config, fullOptions...)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "error: % -+#.1v", errors.Formatter{Error: err})
-		os.Exit(1)
+		os.Exit(initializationErrorExitCode)
 	}
 
 	ctx, err := parser.Parse(os.Args[1:])
 	if err != nil {
 		// We use FatalIfErrorf here because it displays usage information. But we use
 		// fmtError instead of err so that we format the error and add more details
-		// through its Error method, which is called inside FatalIfErrorf.
+		// through its Error method, which is called inside FatalIfErrorf. Its ExitCode
+		// method sets the exit code with which FatalIfErrorf exits.
 		parser.FatalIfErrorf(&fmtError{err})
 	}
 
-	// Default exist code.
+	// Default exit code.
 	exitCode := 0
 	defer func() {
 		if !panicking {
@@ -131,7 +149,9 @@ func Run(config hasLoggingConfig, vars kong.Vars, run func(*Context) errors.E, o
 		defer logFile.Close() //nolint:errcheck
 	}
 	if errE != nil {
-		parser.Fatalf("% -+#.1v", errE)
+		// We do not use Fatalf because it always exits with code 1.
+		parser.Errorf("% -+#.1v", errE)
+		parser.Exit(initializationErrorExitCode)
 	}
 
 	// We access main logger through global zerolog logger here, which was set in New.
@@ -140,8 +160,15 @@ func Run(config hasLoggingConfig, vars kong.Vars, run func(*Context) errors.E, o
 
 	errE = run(&Context{Context: ctx, LogFile: logFile})
 	if errE != nil {
-		logger.Error().Err(errE).Send()
 		exitCode = errorExitCode
+		if exitCoder, ok := errors.AsType[exitCoderError](errE); ok {
+			exitCode = exitCoder.ExitCode()
+		}
+		if exitCode == 0 {
+			logger.Warn().Err(errE).Send()
+		} else {
+			logger.Error().Err(errE).Send()
+		}
 	}
 
 	panicking = false

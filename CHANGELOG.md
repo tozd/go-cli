@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- An error returned from the run function which implements Kong's `ExitCoder` interface sets the exit code.
+- An error with exit code 0 is logged as a warning.
+
+### Changed
+
+- The program exits with code 1 instead of 3 when the run function returns an error.
+- The program exits with code 80 for all initialization errors (CLI argument parsing, Kong, or zerolog configuration
+  failures).
+
 ### Fixed
 
 - Typo in the version string: "build on" is now "built on".
